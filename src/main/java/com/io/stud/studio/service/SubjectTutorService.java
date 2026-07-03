@@ -1,0 +1,313 @@
+package com.io.stud.studio.service;
+
+import com.io.stud.studio.common.exception.ConflictException;
+import com.io.stud.studio.common.exception.InvalidRequestException;
+import com.io.stud.studio.common.exception.NotFoundException;
+import com.io.stud.studio.common.exception.UnsupportedFileTypeException;
+import com.io.stud.studio.common.file.FileStorage;
+import com.io.stud.studio.common.validation.ImageType;
+import com.io.stud.studio.common.validation.SubjectCategory;
+import com.io.stud.studio.controller.dto.subject.CompleteResponse;
+import com.io.stud.studio.controller.dto.subject.CreateSubjectRequest;
+import com.io.stud.studio.controller.dto.subject.GenerationStatusResponse;
+import com.io.stud.studio.controller.dto.subject.ScheduleBlockRequest;
+import com.io.stud.studio.controller.dto.subject.ScheduleBlockResponse;
+import com.io.stud.studio.controller.dto.subject.ScheduleRequest;
+import com.io.stud.studio.controller.dto.subject.SubjectContentStyleRequest;
+import com.io.stud.studio.controller.dto.subject.SubjectContentStyleResponse;
+import com.io.stud.studio.controller.dto.subject.SubjectMaterialsRequest;
+import com.io.stud.studio.controller.dto.subject.SubjectMaterialsResponse;
+import com.io.stud.studio.controller.dto.subject.SubjectScopeRequest;
+import com.io.stud.studio.controller.dto.subject.SubjectScopeResponse;
+import com.io.stud.studio.controller.dto.subject.SubjectSummaryResponse;
+import com.io.stud.studio.controller.dto.subject.SubjectTutorResponse;
+import com.io.stud.studio.controller.dto.subject.UpdateSubjectRequest;
+import com.io.stud.studio.controller.dto.subject.UploadedImageResponse;
+import com.io.stud.studio.domain.AiTutorSession;
+import com.io.stud.studio.domain.SubjectContentStyle;
+import com.io.stud.studio.domain.SubjectMaterial;
+import com.io.stud.studio.domain.SubjectSchedule;
+import com.io.stud.studio.domain.SubjectScope;
+import com.io.stud.studio.domain.SubjectTutor;
+import com.io.stud.studio.domain.UploadedImage;
+import com.io.stud.studio.repository.AiTutorSessionRepository;
+import com.io.stud.studio.repository.SubjectContentStyleRepository;
+import com.io.stud.studio.repository.SubjectMaterialRepository;
+import com.io.stud.studio.repository.SubjectScheduleRepository;
+import com.io.stud.studio.repository.SubjectScopeRepository;
+import com.io.stud.studio.repository.SubjectTutorRepository;
+import com.io.stud.studio.repository.UploadedImageRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class SubjectTutorService {
+
+    private static final int MAX_SUBJECTS_PER_SESSION = 10;
+    private static final Set<String> UPLOADABLE_CONTENT_TYPES = Set.of("image/jpeg", "image/png");
+
+    private final AiTutorSessionRepository sessionRepository;
+    private final SubjectTutorRepository subjectTutorRepository;
+    private final SubjectScopeRepository subjectScopeRepository;
+    private final SubjectContentStyleRepository subjectContentStyleRepository;
+    private final SubjectMaterialRepository subjectMaterialRepository;
+    private final UploadedImageRepository uploadedImageRepository;
+    private final SubjectScheduleRepository subjectScheduleRepository;
+    private final FileStorage fileStorage;
+    private final SubjectSummaryMapper subjectSummaryMapper;
+
+    @Transactional
+    public SubjectTutorResponse addSubject(Long sessionId, CreateSubjectRequest request) {
+        AiTutorSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("세션을 찾을 수 없습니다."));
+
+        if (!SubjectCategory.isValid(request.subjectCategory())) {
+            throw new InvalidRequestException("잘못된 과목 분류입니다.", "subject_category");
+        }
+        if (subjectTutorRepository.countBySessionId(sessionId) >= MAX_SUBJECTS_PER_SESSION) {
+            throw new ConflictException("과목은 세션당 최대 10개까지 추가할 수 있습니다.");
+        }
+        if (isDuplicateSubject(sessionId, request.subjectCategory(), request.customSubjectName())) {
+            throw new ConflictException("이미 추가된 과목입니다.", "subject_category");
+        }
+
+        int nextOrder = (int) subjectTutorRepository.countBySessionId(sessionId);
+        SubjectTutor subjectTutor = subjectTutorRepository.save(SubjectTutor.builder()
+                .session(session)
+                .subjectCategory(request.subjectCategory())
+                .customSubjectName(request.customSubjectName())
+                .displayOrder(nextOrder)
+                .status("입력중")
+                .build());
+
+        return toSubjectTutorResponse(subjectTutor);
+    }
+
+    public List<SubjectSummaryResponse> listSubjects(Long sessionId) {
+        if (!sessionRepository.existsById(sessionId)) {
+            throw new NotFoundException("세션을 찾을 수 없습니다.");
+        }
+        return subjectTutorRepository.findBySessionIdOrderByDisplayOrderAsc(sessionId).stream()
+                .map(subjectSummaryMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public SubjectTutorResponse updateSubjectName(Long sessionId, Long subjectId, UpdateSubjectRequest request) {
+        SubjectTutor subjectTutor = subjectTutorRepository.findByIdAndSessionId(subjectId, sessionId)
+                .orElseThrow(() -> new NotFoundException("과목을 찾을 수 없습니다."));
+        subjectTutor.updateName(request.customSubjectName(), request.detailSubject());
+        return toSubjectTutorResponse(subjectTutor);
+    }
+
+    @Transactional
+    public void deleteSubject(Long sessionId, Long subjectId) {
+        SubjectTutor subjectTutor = subjectTutorRepository.findByIdAndSessionId(subjectId, sessionId)
+                .orElseThrow(() -> new NotFoundException("과목을 찾을 수 없습니다."));
+        if ("생성중".equals(subjectTutor.getStatus()) || "완료".equals(subjectTutor.getStatus())) {
+            throw new ConflictException("생성중이거나 완료된 과목은 삭제할 수 없습니다.");
+        }
+        subjectTutorRepository.delete(subjectTutor);
+    }
+
+    @Transactional
+    public SubjectScopeResponse saveScope(Long subjectId, SubjectScopeRequest request) {
+        SubjectTutor subjectTutor = getSubjectTutor(subjectId);
+        subjectTutor.updateDetailSubject(request.detailSubject());
+
+        SubjectScope scope = subjectScopeRepository.findBySubjectTutorId(subjectId)
+                .map(existing -> {
+                    existing.update(request.examRange(), request.progressPercent(), request.targetGrade(),
+                            request.prevGrade(), request.confidenceLevel(), request.weakPoints());
+                    return existing;
+                })
+                .orElseGet(() -> subjectScopeRepository.save(SubjectScope.builder()
+                        .subjectTutor(subjectTutor)
+                        .examRange(request.examRange())
+                        .progressPercent(request.progressPercent())
+                        .targetGrade(request.targetGrade())
+                        .prevGrade(request.prevGrade())
+                        .confidenceLevel(request.confidenceLevel())
+                        .weakPoints(request.weakPoints())
+                        .build()));
+
+        return new SubjectScopeResponse(subjectTutor.getDetailSubject(), scope.getExamRange(),
+                scope.getProgressPercent(), scope.getTargetGrade(), scope.getPrevGrade(),
+                scope.getConfidenceLevel(), scope.getWeakPoints());
+    }
+
+    @Transactional
+    public SubjectContentStyleResponse saveContentStyle(Long subjectId, SubjectContentStyleRequest request) {
+        SubjectTutor subjectTutor = getSubjectTutor(subjectId);
+        SubjectContentStyle contentStyle = subjectContentStyleRepository.findBySubjectTutorId(subjectId)
+                .map(existing -> {
+                    existing.update(request.examFocus(), request.essayRatioPercent(), request.difficultyLevel(),
+                            request.teacherMemo(), request.mockExamSimilarity(), request.priorityMaterial(),
+                            request.textbookMemorizationImportance(), request.supplementaryVariation(),
+                            request.externalPassageFrequency(), request.memorizationVsApplication(),
+                            request.graphProblemFrequency(), request.calculationProblemRatio(),
+                            request.conceptVsPrinciple());
+                    return existing;
+                })
+                .orElseGet(() -> subjectContentStyleRepository.save(SubjectContentStyle.builder()
+                        .subjectTutor(subjectTutor)
+                        .examFocus(request.examFocus())
+                        .essayRatioPercent(request.essayRatioPercent())
+                        .difficultyLevel(request.difficultyLevel())
+                        .teacherMemo(request.teacherMemo())
+                        .mockExamSimilarity(request.mockExamSimilarity())
+                        .priorityMaterial(request.priorityMaterial())
+                        .textbookMemorizationImportance(request.textbookMemorizationImportance())
+                        .supplementaryVariation(request.supplementaryVariation())
+                        .externalPassageFrequency(request.externalPassageFrequency())
+                        .memorizationVsApplication(request.memorizationVsApplication())
+                        .graphProblemFrequency(request.graphProblemFrequency())
+                        .calculationProblemRatio(request.calculationProblemRatio())
+                        .conceptVsPrinciple(request.conceptVsPrinciple())
+                        .build()));
+
+        return toContentStyleResponse(contentStyle);
+    }
+
+    @Transactional
+    public SubjectMaterialsResponse saveMaterials(Long subjectId, SubjectMaterialsRequest request) {
+        SubjectTutor subjectTutor = getSubjectTutor(subjectId);
+        SubjectMaterial material = subjectMaterialRepository.findBySubjectTutorId(subjectId)
+                .map(existing -> {
+                    existing.update(request.materialTypes(), request.textbookPublisher(),
+                            request.problemBookName(), request.printPageCount());
+                    return existing;
+                })
+                .orElseGet(() -> subjectMaterialRepository.save(SubjectMaterial.builder()
+                        .subjectTutor(subjectTutor)
+                        .materialTypes(request.materialTypes())
+                        .textbookPublisher(request.textbookPublisher())
+                        .problemBookName(request.problemBookName())
+                        .printPageCount(request.printPageCount())
+                        .build()));
+
+        return new SubjectMaterialsResponse(material.getMaterialTypes(), material.getTextbookPublisher(),
+                material.getProblemBookName(), material.getPrintPageCount());
+    }
+
+    @Transactional
+    public UploadedImageResponse uploadImage(Long subjectId, MultipartFile file, String imageType) {
+        SubjectTutor subjectTutor = getSubjectTutor(subjectId);
+
+        if (!ImageType.isValid(imageType)) {
+            throw new InvalidRequestException("잘못된 이미지 타입입니다.", "image_type");
+        }
+        if (file == null || file.isEmpty()) {
+            throw new InvalidRequestException("업로드할 파일이 없습니다.", "file");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !UPLOADABLE_CONTENT_TYPES.contains(contentType)) {
+            throw new UnsupportedFileTypeException("JPG, PNG 파일만 업로드할 수 있습니다.");
+        }
+
+        String fileUrl = fileStorage.upload(file, "subject-tutors/" + subjectId);
+        UploadedImage uploadedImage = uploadedImageRepository.save(UploadedImage.builder()
+                .subjectTutor(subjectTutor)
+                .imageType(imageType)
+                .fileUrl(fileUrl)
+                .build());
+
+        return toUploadedImageResponse(uploadedImage);
+    }
+
+    @Transactional
+    public void deleteImage(Long subjectId, Long imageId) {
+        UploadedImage image = uploadedImageRepository.findByIdAndSubjectTutorId(imageId, subjectId)
+                .orElseThrow(() -> new NotFoundException("이미지를 찾을 수 없습니다."));
+        fileStorage.delete(image.getFileUrl());
+        uploadedImageRepository.delete(image);
+    }
+
+    @Transactional
+    public List<ScheduleBlockResponse> saveSchedule(Long subjectId, ScheduleRequest request) {
+        SubjectTutor subjectTutor = getSubjectTutor(subjectId);
+        subjectScheduleRepository.deleteBySubjectTutorId(subjectId);
+
+        List<ScheduleBlockRequest> blocks = request.blocks() == null ? List.of() : request.blocks();
+        List<SubjectSchedule> saved = blocks.stream()
+                .map(block -> subjectScheduleRepository.save(SubjectSchedule.builder()
+                        .subjectTutor(subjectTutor)
+                        .dayOfWeek(block.dayOfWeek())
+                        .startTime(block.startTime())
+                        .endTime(block.endTime())
+                        .build()))
+                .toList();
+
+        return saved.stream().map(this::toScheduleBlockResponse).toList();
+    }
+
+    @Transactional
+    public CompleteResponse complete(Long subjectId) {
+        SubjectTutor subjectTutor = getSubjectTutor(subjectId);
+        if ("생성중".equals(subjectTutor.getStatus())) {
+            throw new ConflictException("이미 생성중인 과목입니다.");
+        }
+
+        SubjectScope scope = subjectScopeRepository.findBySubjectTutorId(subjectId).orElse(null);
+        if (scope == null || scope.getExamRange() == null || scope.getExamRange().isBlank()) {
+            throw new InvalidRequestException("시험 범위를 먼저 입력해주세요.", "exam_range");
+        }
+
+        subjectTutor.changeStatus("생성중");
+        // TODO: AI 튜터 생성 트리거 연동 필요 (결과화면/전략 도메인 준비 후 연결)
+
+        return new CompleteResponse(subjectTutor.getId(), subjectTutor.getStatus());
+    }
+
+    public GenerationStatusResponse getGenerationStatus(Long subjectId) {
+        SubjectTutor subjectTutor = getSubjectTutor(subjectId);
+        LocalDateTime completedAt = "완료".equals(subjectTutor.getStatus()) ? subjectTutor.getUpdatedAt() : null;
+        return new GenerationStatusResponse(subjectTutor.getId(), subjectTutor.getStatus(), completedAt);
+    }
+
+    private SubjectTutor getSubjectTutor(Long subjectId) {
+        return subjectTutorRepository.findById(subjectId)
+                .orElseThrow(() -> new NotFoundException("과목을 찾을 수 없습니다."));
+    }
+
+    private boolean isDuplicateSubject(Long sessionId, String subjectCategory, String customSubjectName) {
+        if ("직접입력".equals(subjectCategory)) {
+            return subjectTutorRepository.existsBySessionIdAndSubjectCategoryAndCustomSubjectName(
+                    sessionId, subjectCategory, customSubjectName);
+        }
+        return subjectTutorRepository.existsBySessionIdAndSubjectCategory(sessionId, subjectCategory);
+    }
+
+    private SubjectTutorResponse toSubjectTutorResponse(SubjectTutor subjectTutor) {
+        return new SubjectTutorResponse(subjectTutor.getId(), subjectTutor.getSubjectCategory(),
+                subjectTutor.getCustomSubjectName(), subjectTutor.getDetailSubject(), subjectTutor.getExamDate(),
+                subjectTutor.getStatus(), subjectTutor.getDisplayOrder());
+    }
+
+    private SubjectContentStyleResponse toContentStyleResponse(SubjectContentStyle style) {
+        return new SubjectContentStyleResponse(style.getExamFocus(), style.getEssayRatioPercent(),
+                style.getDifficultyLevel(), style.getTeacherMemo(), style.getMockExamSimilarity(),
+                style.getPriorityMaterial(), style.getTextbookMemorizationImportance(),
+                style.getSupplementaryVariation(), style.getExternalPassageFrequency(),
+                style.getMemorizationVsApplication(), style.getGraphProblemFrequency(),
+                style.getCalculationProblemRatio(), style.getConceptVsPrinciple());
+    }
+
+    private UploadedImageResponse toUploadedImageResponse(UploadedImage image) {
+        return new UploadedImageResponse(
+                image.getId(), image.getImageType(), image.getFileUrl(), image.isAiAnalyzed());
+    }
+
+    private ScheduleBlockResponse toScheduleBlockResponse(SubjectSchedule schedule) {
+        return new ScheduleBlockResponse(
+                schedule.getId(), schedule.getDayOfWeek(), schedule.getStartTime(), schedule.getEndTime());
+    }
+}
