@@ -1,0 +1,6 @@
+spring:
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+app:
+  temp-user-id: ${TEMP_USER_ID:1}
