@@ -2,6 +2,8 @@ package com.io.stud.studio.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -30,8 +32,9 @@ public class SubjectSchedule {
     @JoinColumn(name = "subject_tutor_id", nullable = false)
     private SubjectTutor subjectTutor;
 
-    @Column(name = "day_of_week", nullable = false, length = 5)
-    private String dayOfWeek;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "day_of_week", nullable = false, length = 10)
+    private ScheduleDayOfWeek dayOfWeek;
 
     @Column(name = "start_time", nullable = false)
     private LocalTime startTime;
@@ -40,7 +43,7 @@ public class SubjectSchedule {
     private LocalTime endTime;
 
     @Builder
-    public SubjectSchedule(SubjectTutor subjectTutor, String dayOfWeek, LocalTime startTime, LocalTime endTime) {
+    public SubjectSchedule(SubjectTutor subjectTutor, ScheduleDayOfWeek dayOfWeek, LocalTime startTime, LocalTime endTime) {
         this.subjectTutor = subjectTutor;
         this.dayOfWeek = dayOfWeek;
         this.startTime = startTime;

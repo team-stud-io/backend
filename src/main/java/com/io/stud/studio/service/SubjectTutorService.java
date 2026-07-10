@@ -1,9 +1,6 @@
 package com.io.stud.studio.service;
 
-import com.io.stud.studio.common.exception.ConflictException;
-import com.io.stud.studio.common.exception.InvalidRequestException;
-import com.io.stud.studio.common.exception.NotFoundException;
-import com.io.stud.studio.common.exception.UnsupportedFileTypeException;
+import com.io.stud.studio.common.exception.CustomException;
 import com.io.stud.studio.common.file.FileStorage;
 import com.io.stud.studio.common.validation.ImageType;
 import com.io.stud.studio.common.validation.SubjectCategory;
@@ -29,6 +26,7 @@ import com.io.stud.studio.domain.SubjectMaterial;
 import com.io.stud.studio.domain.SubjectSchedule;
 import com.io.stud.studio.domain.SubjectScope;
 import com.io.stud.studio.domain.SubjectTutor;
+import com.io.stud.studio.domain.SubjectTutorStatus;
 import com.io.stud.studio.domain.UploadedImage;
 import com.io.stud.studio.repository.AiTutorSessionRepository;
 import com.io.stud.studio.repository.SubjectContentStyleRepository;
@@ -67,16 +65,16 @@ public class SubjectTutorService {
     @Transactional
     public SubjectTutorResponse addSubject(Long sessionId, CreateSubjectRequest request) {
         AiTutorSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new NotFoundException("세션을 찾을 수 없습니다."));
+                .orElseThrow(() -> CustomException.notFound("세션을 찾을 수 없습니다."));
 
         if (!SubjectCategory.isValid(request.subjectCategory())) {
-            throw new InvalidRequestException("잘못된 과목 분류입니다.", "subject_category");
+            throw CustomException.invalidRequest("잘못된 과목 분류입니다.", "subject_category");
         }
         if (subjectTutorRepository.countBySessionId(sessionId) >= MAX_SUBJECTS_PER_SESSION) {
-            throw new ConflictException("과목은 세션당 최대 10개까지 추가할 수 있습니다.");
+            throw CustomException.conflict("과목은 세션당 최대 10개까지 추가할 수 있습니다.");
         }
         if (isDuplicateSubject(sessionId, request.subjectCategory(), request.customSubjectName())) {
-            throw new ConflictException("이미 추가된 과목입니다.", "subject_category");
+            throw CustomException.conflict("이미 추가된 과목입니다.", "subject_category");
         }
 
         int nextOrder = (int) subjectTutorRepository.countBySessionId(sessionId);
@@ -85,7 +83,7 @@ public class SubjectTutorService {
                 .subjectCategory(request.subjectCategory())
                 .customSubjectName(request.customSubjectName())
                 .displayOrder(nextOrder)
-                .status("입력중")
+                .status(SubjectTutorStatus.INPUT_IN_PROGRESS)
                 .build());
 
         return toSubjectTutorResponse(subjectTutor);
@@ -93,7 +91,7 @@ public class SubjectTutorService {
 
     public List<SubjectSummaryResponse> listSubjects(Long sessionId) {
         if (!sessionRepository.existsById(sessionId)) {
-            throw new NotFoundException("세션을 찾을 수 없습니다.");
+            throw CustomException.notFound("세션을 찾을 수 없습니다.");
         }
         return subjectTutorRepository.findBySessionIdOrderByDisplayOrderAsc(sessionId).stream()
                 .map(subjectSummaryMapper::toResponse)
@@ -103,7 +101,7 @@ public class SubjectTutorService {
     @Transactional
     public SubjectTutorResponse updateSubjectName(Long sessionId, Long subjectId, UpdateSubjectRequest request) {
         SubjectTutor subjectTutor = subjectTutorRepository.findByIdAndSessionId(subjectId, sessionId)
-                .orElseThrow(() -> new NotFoundException("과목을 찾을 수 없습니다."));
+                .orElseThrow(() -> CustomException.notFound("과목을 찾을 수 없습니다."));
         subjectTutor.updateName(request.customSubjectName(), request.detailSubject());
         return toSubjectTutorResponse(subjectTutor);
     }
@@ -111,9 +109,10 @@ public class SubjectTutorService {
     @Transactional
     public void deleteSubject(Long sessionId, Long subjectId) {
         SubjectTutor subjectTutor = subjectTutorRepository.findByIdAndSessionId(subjectId, sessionId)
-                .orElseThrow(() -> new NotFoundException("과목을 찾을 수 없습니다."));
-        if ("생성중".equals(subjectTutor.getStatus()) || "완료".equals(subjectTutor.getStatus())) {
-            throw new ConflictException("생성중이거나 완료된 과목은 삭제할 수 없습니다.");
+                .orElseThrow(() -> CustomException.notFound("과목을 찾을 수 없습니다."));
+        if (subjectTutor.getStatus() == SubjectTutorStatus.GENERATING
+                || subjectTutor.getStatus() == SubjectTutorStatus.COMPLETED) {
+            throw CustomException.conflict("생성중이거나 완료된 과목은 삭제할 수 없습니다.");
         }
         subjectTutorRepository.delete(subjectTutor);
     }
@@ -203,14 +202,14 @@ public class SubjectTutorService {
         SubjectTutor subjectTutor = getSubjectTutor(subjectId);
 
         if (!ImageType.isValid(imageType)) {
-            throw new InvalidRequestException("잘못된 이미지 타입입니다.", "image_type");
+            throw CustomException.invalidRequest("잘못된 이미지 타입입니다.", "image_type");
         }
         if (file == null || file.isEmpty()) {
-            throw new InvalidRequestException("업로드할 파일이 없습니다.", "file");
+            throw CustomException.invalidRequest("업로드할 파일이 없습니다.", "file");
         }
         String contentType = file.getContentType();
         if (contentType == null || !UPLOADABLE_CONTENT_TYPES.contains(contentType)) {
-            throw new UnsupportedFileTypeException("JPG, PNG 파일만 업로드할 수 있습니다.");
+            throw CustomException.unsupportedFileType("JPG, PNG 파일만 업로드할 수 있습니다.");
         }
 
         String fileUrl = fileStorage.upload(file, "subject-tutors/" + subjectId);
@@ -226,7 +225,7 @@ public class SubjectTutorService {
     @Transactional
     public void deleteImage(Long subjectId, Long imageId) {
         UploadedImage image = uploadedImageRepository.findByIdAndSubjectTutorId(imageId, subjectId)
-                .orElseThrow(() -> new NotFoundException("이미지를 찾을 수 없습니다."));
+                .orElseThrow(() -> CustomException.notFound("이미지를 찾을 수 없습니다."));
         fileStorage.delete(image.getFileUrl());
         uploadedImageRepository.delete(image);
     }
@@ -252,16 +251,16 @@ public class SubjectTutorService {
     @Transactional
     public CompleteResponse complete(Long subjectId) {
         SubjectTutor subjectTutor = getSubjectTutor(subjectId);
-        if ("생성중".equals(subjectTutor.getStatus())) {
-            throw new ConflictException("이미 생성중인 과목입니다.");
+        if (subjectTutor.getStatus() == SubjectTutorStatus.GENERATING) {
+            throw CustomException.conflict("이미 생성중인 과목입니다.");
         }
 
         SubjectScope scope = subjectScopeRepository.findBySubjectTutorId(subjectId).orElse(null);
         if (scope == null || scope.getExamRange() == null || scope.getExamRange().isBlank()) {
-            throw new InvalidRequestException("시험 범위를 먼저 입력해주세요.", "exam_range");
+            throw CustomException.invalidRequest("시험 범위를 먼저 입력해주세요.", "exam_range");
         }
 
-        subjectTutor.changeStatus("생성중");
+        subjectTutor.changeStatus(SubjectTutorStatus.GENERATING);
         // TODO: AI 튜터 생성 트리거 연동 필요 (결과화면/전략 도메인 준비 후 연결)
 
         return new CompleteResponse(subjectTutor.getId(), subjectTutor.getStatus());
@@ -269,13 +268,14 @@ public class SubjectTutorService {
 
     public GenerationStatusResponse getGenerationStatus(Long subjectId) {
         SubjectTutor subjectTutor = getSubjectTutor(subjectId);
-        LocalDateTime completedAt = "완료".equals(subjectTutor.getStatus()) ? subjectTutor.getUpdatedAt() : null;
+        LocalDateTime completedAt =
+                subjectTutor.getStatus() == SubjectTutorStatus.COMPLETED ? subjectTutor.getUpdatedAt() : null;
         return new GenerationStatusResponse(subjectTutor.getId(), subjectTutor.getStatus(), completedAt);
     }
 
     private SubjectTutor getSubjectTutor(Long subjectId) {
         return subjectTutorRepository.findById(subjectId)
-                .orElseThrow(() -> new NotFoundException("과목을 찾을 수 없습니다."));
+                .orElseThrow(() -> CustomException.notFound("과목을 찾을 수 없습니다."));
     }
 
     private boolean isDuplicateSubject(Long sessionId, String subjectCategory, String customSubjectName) {

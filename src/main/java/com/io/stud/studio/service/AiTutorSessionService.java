@@ -1,7 +1,6 @@
 package com.io.stud.studio.service;
 
-import com.io.stud.studio.common.exception.InvalidRequestException;
-import com.io.stud.studio.common.exception.NotFoundException;
+import com.io.stud.studio.common.exception.CustomException;
 import com.io.stud.studio.common.validation.ExamType;
 import com.io.stud.studio.common.validation.SubjectCategory;
 import com.io.stud.studio.controller.dto.session.CreateSessionRequest;
@@ -12,6 +11,7 @@ import com.io.stud.studio.controller.dto.session.SessionResponse;
 import com.io.stud.studio.controller.dto.subject.SubjectSummaryResponse;
 import com.io.stud.studio.domain.AiTutorSession;
 import com.io.stud.studio.domain.SubjectTutor;
+import com.io.stud.studio.domain.SubjectTutorStatus;
 import com.io.stud.studio.domain.User;
 import com.io.stud.studio.repository.AiTutorSessionRepository;
 import com.io.stud.studio.repository.SubjectTutorRepository;
@@ -58,7 +58,7 @@ public class AiTutorSessionService {
 
     public SessionDetailResponse getSessionDetail(Long sessionId) {
         AiTutorSession session = sessionRepository.findWithSubjectTutorsById(sessionId)
-                .orElseThrow(() -> new NotFoundException("세션을 찾을 수 없습니다."));
+                .orElseThrow(() -> CustomException.notFound("세션을 찾을 수 없습니다."));
 
         List<SubjectSummaryResponse> subjects = session.getSubjectTutors().stream()
                 .sorted(Comparator.comparingInt(SubjectTutor::getDisplayOrder))
@@ -74,7 +74,7 @@ public class AiTutorSessionService {
     @Transactional
     public SessionResponse updateBasicInfo(Long sessionId, CreateSessionRequest request) {
         AiTutorSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new NotFoundException("세션을 찾을 수 없습니다."));
+                .orElseThrow(() -> CustomException.notFound("세션을 찾을 수 없습니다."));
         validateExamType(request.examType());
 
         session.updateBasicInfo(request.examType(), request.semester(), request.examRound(), request.goal());
@@ -84,7 +84,7 @@ public class AiTutorSessionService {
     @Transactional
     public List<SubjectSummaryResponse> setExamDates(Long sessionId, ExamDatesRequest request) {
         AiTutorSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new NotFoundException("세션을 찾을 수 없습니다."));
+                .orElseThrow(() -> CustomException.notFound("세션을 찾을 수 없습니다."));
 
         List<ExamDateAssignmentRequest> assignments = request.assignments() == null
                 ? List.of() : request.assignments();
@@ -107,7 +107,7 @@ public class AiTutorSessionService {
                             .subjectCategory(assignment.subjectCategory())
                             .customSubjectName(assignment.customSubjectName())
                             .displayOrder(nextOrder)
-                            .status("입력중")
+                            .status(SubjectTutorStatus.INPUT_IN_PROGRESS)
                             .build());
                 });
 
@@ -126,13 +126,13 @@ public class AiTutorSessionService {
 
     private void validateExamType(String examType) {
         if (!ExamType.isValid(examType)) {
-            throw new InvalidRequestException("잘못된 시험 유형입니다.", "exam_type");
+            throw CustomException.invalidRequest("잘못된 시험 유형입니다.", "exam_type");
         }
     }
 
     private void validateSubjectCategory(String subjectCategory) {
         if (!SubjectCategory.isValid(subjectCategory)) {
-            throw new InvalidRequestException("잘못된 과목 분류입니다.", "subject_category");
+            throw CustomException.invalidRequest("잘못된 과목 분류입니다.", "subject_category");
         }
     }
 

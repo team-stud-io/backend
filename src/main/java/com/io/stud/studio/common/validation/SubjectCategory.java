@@ -3,9 +3,25 @@ package com.io.stud.studio.common.validation;
 import java.util.Arrays;
 
 public enum SubjectCategory {
-    국어, 수학, 영어, 사회탐구, 과학탐구, 한국사, 직접입력;
+    KOREAN("국어"),
+    MATH("수학"),
+    ENGLISH("영어"),
+    SOCIAL_STUDIES("사회탐구"),
+    SCIENCE("과학탐구"),
+    KOREAN_HISTORY("한국사"),
+    CUSTOM("직접입력");
+
+    private final String displayName;
+
+    SubjectCategory(String displayName) {
+        this.displayName = displayName;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
 
     public static boolean isValid(String value) {
-        return Arrays.stream(values()).anyMatch(category -> category.name().equals(value));
+        return Arrays.stream(values()).anyMatch(category -> category.getDisplayName().equals(value));
     }
 }

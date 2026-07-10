@@ -1,12 +1,12 @@
 package com.io.stud.studio.controller.dto.subject;
 
-import jakarta.validation.constraints.NotBlank;
+import com.io.stud.studio.domain.ScheduleDayOfWeek;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalTime;
 
 public record ScheduleBlockRequest(
-        @NotBlank String dayOfWeek,
+        @NotNull ScheduleDayOfWeek dayOfWeek,
         @NotNull LocalTime startTime,
         @NotNull LocalTime endTime
 ) {

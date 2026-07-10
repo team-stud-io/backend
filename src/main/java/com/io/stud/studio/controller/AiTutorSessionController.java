@@ -9,6 +9,7 @@ import com.io.stud.studio.controller.dto.subject.SubjectSummaryResponse;
 import com.io.stud.studio.service.AiTutorSessionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,11 +30,13 @@ public class AiTutorSessionController {
 
     private final AiTutorSessionService sessionService;
 
+    @Value("${app.temp-user-id}")
+    private Long tempUserId; // TODO: 인증 연동 전까지 임시 고정값
+
     @PostMapping
     public ResponseEntity<ApiResponse<SessionResponse>> createSession(
             @RequestBody @Valid CreateSessionRequest request) {
-        Long userId = 1L; // TODO: 인증 연동 전까지 임시 고정값
-        SessionResponse response = sessionService.createSession(userId, request);
+        SessionResponse response = sessionService.createSession(tempUserId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
 

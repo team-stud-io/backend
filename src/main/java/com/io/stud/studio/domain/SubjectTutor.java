@@ -4,6 +4,8 @@ import com.io.stud.studio.common.entity.BaseTimeEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -51,8 +53,9 @@ public class SubjectTutor extends BaseTimeEntity {
     @Column(name = "display_order", nullable = false)
     private int displayOrder;
 
-    @Column(name = "status", nullable = false, length = 10)
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private SubjectTutorStatus status;
 
     @OneToOne(mappedBy = "subjectTutor", cascade = CascadeType.ALL, orphanRemoval = true)
     private SubjectScope scope;
@@ -71,7 +74,7 @@ public class SubjectTutor extends BaseTimeEntity {
 
     @Builder
     public SubjectTutor(AiTutorSession session, String subjectCategory, String customSubjectName,
-                         String detailSubject, LocalDate examDate, int displayOrder, String status) {
+                         String detailSubject, LocalDate examDate, int displayOrder, SubjectTutorStatus status) {
         this.session = session;
         this.subjectCategory = subjectCategory;
         this.customSubjectName = customSubjectName;
@@ -98,7 +101,7 @@ public class SubjectTutor extends BaseTimeEntity {
         this.examDate = examDate;
     }
 
-    public void changeStatus(String status) {
+    public void changeStatus(SubjectTutorStatus status) {
         this.status = status;
     }
 }

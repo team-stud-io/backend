@@ -1,6 +1,6 @@
 package com.io.stud.studio.domain;
 
-import com.io.stud.studio.common.entity.BaseUpdatedAtEntity;
+import com.io.stud.studio.common.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -23,7 +23,7 @@ import java.util.List;
 @Table(name = "SUBJECT_MATERIALS")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class SubjectMaterial extends BaseUpdatedAtEntity {
+public class SubjectMaterial extends BaseTimeEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

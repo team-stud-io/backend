@@ -1,6 +1,6 @@
 package com.io.stud.studio.common.file;
 
-import com.io.stud.studio.common.exception.InvalidRequestException;
+import com.io.stud.studio.common.exception.CustomException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -32,7 +32,7 @@ public class LocalFileStorage implements FileStorage {
             file.transferTo(targetPath);
             return targetPath.toString().replace('\\', '/');
         } catch (IOException e) {
-            throw new InvalidRequestException("파일 업로드에 실패했습니다.", "file");
+            throw CustomException.invalidRequest("파일 업로드에 실패했습니다.", "file");
         }
     }
 
