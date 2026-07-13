@@ -7,6 +7,8 @@ public record LearningStrategyResponse(
         Long sessionId,
         String title,
         boolean saved,
+        List<String> examBadges,
+        List<StrategySummaryMetricResponse> summaryMetrics,
         StrategyStatsResponse stats,
         String aiDiagnosis,
         List<String> insights,

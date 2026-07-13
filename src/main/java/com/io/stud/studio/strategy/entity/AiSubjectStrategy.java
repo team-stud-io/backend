@@ -41,6 +41,9 @@ public class AiSubjectStrategy {
     @Column(name = "subject_name", nullable = false, length = 100)
     private String subjectName;
 
+    @Column(name = "display_rank", nullable = false)
+    private int displayRank;
+
     @Column(name = "estimated_study_minutes", nullable = false)
     private int estimatedStudyMinutes;
 
@@ -49,6 +52,16 @@ public class AiSubjectStrategy {
 
     @Column(name = "progress_badge_text", nullable = false, length = 50)
     private String progressBadgeText;
+
+    @Column(name = "urgency_level", nullable = false, length = 20)
+    private String urgencyLevel;
+
+    @Column(name = "status_color", nullable = false, length = 20)
+    private String statusColor;
+
+    @Lob
+    @Column(name = "card_description")
+    private String cardDescription;
 
     @Column(name = "shortage_level", nullable = false, length = 30)
     private String shortageLevel;
@@ -74,16 +87,21 @@ public class AiSubjectStrategy {
 
     @Builder
     public AiSubjectStrategy(AiLearningStrategy strategy, SubjectTutor subjectTutor, String subjectName,
-                             int estimatedStudyMinutes, int progressPercent, String progressBadgeText,
-                             String shortageLevel, String shortageTitle, String shortageDetail,
+                             int displayRank, int estimatedStudyMinutes, int progressPercent,
+                             String progressBadgeText, String urgencyLevel, String statusColor,
+                             String cardDescription, String shortageLevel, String shortageTitle, String shortageDetail,
                              String improvementDirection, List<String> weeklyReviewInsights,
                              List<String> nextWeekActions) {
         this.strategy = strategy;
         this.subjectTutor = subjectTutor;
         this.subjectName = subjectName;
+        this.displayRank = displayRank;
         this.estimatedStudyMinutes = estimatedStudyMinutes;
         this.progressPercent = progressPercent;
         this.progressBadgeText = progressBadgeText;
+        this.urgencyLevel = urgencyLevel;
+        this.statusColor = statusColor;
+        this.cardDescription = cardDescription;
         this.shortageLevel = shortageLevel;
         this.shortageTitle = shortageTitle;
         this.shortageDetail = shortageDetail;

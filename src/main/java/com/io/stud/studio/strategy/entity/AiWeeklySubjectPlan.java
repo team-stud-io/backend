@@ -40,6 +40,9 @@ public class AiWeeklySubjectPlan {
     @Column(name = "urgency_level", nullable = false, length = 20)
     private String urgencyLevel;
 
+    @Column(name = "status_color", nullable = false, length = 20)
+    private String statusColor;
+
     @Column(name = "first_cycle_goal", nullable = false, length = 300)
     private String firstCycleGoal;
 
@@ -53,17 +56,23 @@ public class AiWeeklySubjectPlan {
     @Column(name = "start_action_text", nullable = false, length = 100)
     private String startActionText;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "tasks", columnDefinition = "json")
+    private java.util.List<WeeklySubjectTask> tasks;
+
     @Builder
     public AiWeeklySubjectPlan(AiWeeklyPlan weeklyPlan, SubjectTutor subjectTutor, String subjectName,
-                               String urgencyLevel, String firstCycleGoal, String summaryMethod,
-                               String moreDescription, String startActionText) {
+                               String urgencyLevel, String statusColor, String firstCycleGoal, String summaryMethod,
+                               String moreDescription, String startActionText, java.util.List<WeeklySubjectTask> tasks) {
         this.weeklyPlan = weeklyPlan;
         this.subjectTutor = subjectTutor;
         this.subjectName = subjectName;
         this.urgencyLevel = urgencyLevel;
+        this.statusColor = statusColor;
         this.firstCycleGoal = firstCycleGoal;
         this.summaryMethod = summaryMethod;
         this.moreDescription = moreDescription;
         this.startActionText = startActionText;
+        this.tasks = tasks == null ? java.util.List.of() : tasks;
     }
 }

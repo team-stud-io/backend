@@ -6,6 +6,9 @@ import com.io.stud.studio.strategy.entity.AiStrategyGenerationJob;
 import com.io.stud.studio.strategy.entity.AiSubjectStrategy;
 import com.io.stud.studio.strategy.entity.AiWeeklyPlan;
 import com.io.stud.studio.strategy.entity.AiWeeklySubjectPlan;
+import com.io.stud.studio.strategy.entity.ExamDdayInfo;
+import com.io.stud.studio.strategy.entity.StrategySummaryMetric;
+import com.io.stud.studio.strategy.entity.WeeklySubjectTask;
 import com.io.stud.studio.subject.entity.SubjectTutor;
 import com.io.stud.studio.subject.entity.SubjectTutorStatus;
 import com.io.stud.studio.strategy.service.openai.GeneratedStrategyPayload;
@@ -74,6 +77,10 @@ public class StrategyGenerationWorker {
                 .totalStudyMinutes(payload.stats().totalStudyMinutes())
                 .completedItemCount(payload.stats().completedItemCount())
                 .studyStreakDays(payload.stats().studyStreakDays())
+                .examBadges(payload.examBadges())
+                .summaryMetrics(payload.summaryMetrics().stream()
+                        .map(metric -> new StrategySummaryMetric(metric.label(), metric.value()))
+                        .toList())
                 .aiDiagnosis(payload.aiDiagnosis())
                 .insights(payload.insights())
                 .strategyDirections(payload.strategyDirections())
@@ -90,9 +97,13 @@ public class StrategyGenerationWorker {
                     .strategy(strategy)
                     .subjectTutor(subjectTutor)
                     .subjectName(card.subjectName())
+                    .displayRank(card.rank())
                     .estimatedStudyMinutes(card.estimatedStudyMinutes())
                     .progressPercent(card.progressPercent())
                     .progressBadgeText(card.progressBadgeText())
+                    .urgencyLevel(card.urgencyLevel())
+                    .statusColor(card.statusColor())
+                    .cardDescription(card.description())
                     .shortageLevel(card.shortageLevel())
                     .shortageTitle(card.shortageTitle())
                     .shortageDetail(card.shortageDetail())
@@ -107,8 +118,17 @@ public class StrategyGenerationWorker {
             AiWeeklyPlan weeklyPlan = weeklyPlanRepository.save(AiWeeklyPlan.builder()
                     .strategy(strategy)
                     .weekNumber(weeklyPlanPayload.weekNumber())
+                    .weekTitle(weeklyPlanPayload.weekTitle())
+                    .periodText(weeklyPlanPayload.periodText())
+                    .durationDays(weeklyPlanPayload.durationDays())
+                    .statusBadgeText(weeklyPlanPayload.statusBadgeText())
                     .streakBannerText(weeklyPlanPayload.streakBannerText())
+                    .weeklyGoal(weeklyPlanPayload.weeklyGoal())
                     .totalProgressPercent(weeklyPlanPayload.totalProgressPercent())
+                    .examDdays(weeklyPlanPayload.examDdays().stream()
+                            .map(dday -> new ExamDdayInfo(dday.dDay(), dday.examDate(),
+                                    dday.dateText(), dday.subjectName()))
+                            .toList())
                     .build());
 
             for (GeneratedStrategyPayload.WeeklySubjectPlan subjectPlan : weeklyPlanPayload.subjectPlans()) {
@@ -118,10 +138,14 @@ public class StrategyGenerationWorker {
                         .subjectTutor(subjectTutor)
                         .subjectName(subjectPlan.subjectName())
                         .urgencyLevel(subjectPlan.urgencyLevel())
+                        .statusColor(subjectPlan.statusColor())
                         .firstCycleGoal(subjectPlan.firstCycleGoal())
                         .summaryMethod(subjectPlan.summaryMethod())
                         .moreDescription(subjectPlan.moreDescription())
                         .startActionText(subjectPlan.startActionText())
+                        .tasks(subjectPlan.tasks().stream()
+                                .map(task -> new WeeklySubjectTask(task.label(), task.content()))
+                                .toList())
                         .build());
             }
         }

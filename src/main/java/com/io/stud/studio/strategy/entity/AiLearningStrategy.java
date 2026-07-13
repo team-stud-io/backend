@@ -58,6 +58,14 @@ public class AiLearningStrategy extends BaseTimeEntity {
     @Column(name = "study_streak_days", nullable = false)
     private int studyStreakDays;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "exam_badges", columnDefinition = "json")
+    private List<String> examBadges;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "summary_metrics", columnDefinition = "json")
+    private List<StrategySummaryMetric> summaryMetrics;
+
     @Column(name = "ai_diagnosis", nullable = false, length = 500)
     private String aiDiagnosis;
 
@@ -70,7 +78,7 @@ public class AiLearningStrategy extends BaseTimeEntity {
     private List<String> strategyDirections;
 
     @Lob
-    @Column(name = "raw_response_json")
+    @Column(name = "raw_response_json", columnDefinition = "LONGTEXT")
     private String rawResponseJson;
 
     @OneToMany(mappedBy = "strategy", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -82,14 +90,17 @@ public class AiLearningStrategy extends BaseTimeEntity {
     @Builder
     public AiLearningStrategy(AiTutorSession session, AiStrategyGenerationJob generationJob, String title,
                               int totalStudyMinutes, int completedItemCount, int studyStreakDays,
-                              String aiDiagnosis, List<String> insights, List<String> strategyDirections,
-                              String rawResponseJson) {
+                              List<String> examBadges, List<StrategySummaryMetric> summaryMetrics,
+                              String aiDiagnosis, List<String> insights,
+                              List<String> strategyDirections, String rawResponseJson) {
         this.session = session;
         this.generationJob = generationJob;
         this.title = title;
         this.totalStudyMinutes = totalStudyMinutes;
         this.completedItemCount = completedItemCount;
         this.studyStreakDays = studyStreakDays;
+        this.examBadges = examBadges == null ? List.of() : examBadges;
+        this.summaryMetrics = summaryMetrics == null ? List.of() : summaryMetrics;
         this.aiDiagnosis = aiDiagnosis;
         this.insights = insights == null ? List.of() : insights;
         this.strategyDirections = strategyDirections == null ? List.of() : strategyDirections;

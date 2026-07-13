@@ -97,7 +97,11 @@ public class OpenAiStrategyClient {
                 subject_tutor_id는 입력값을 그대로 사용하고, 없는 과목을 만들지 않는다.
                 공부 시간은 분 단위 정수로 계산한다.
                 긴급도는 긴급, 주의, 여유 중 하나를 사용한다.
+                status_color는 긴급=red, 주의=orange, 여유 또는 양호=green 중 하나를 사용한다.
                 부족 레벨은 긴급 보완 요, 보완 권장, 꾸준한 보완 중 중 하나를 사용한다.
+                exam_badges는 화면 상단 배지 3개(시험명, 가장 가까운 D-day, 과목 수)를 제공한다.
+                summary_metrics는 화면 요약 카드 3개(1순위 과목, 하루 목표, 단계 플랜)를 제공한다.
+                주차별 subject_plans.tasks는 화면에 표시할 학습 액션 목록이며 label/content 형태로 2개 이상 제공한다.
                 학생에게 보여줄 문장은 간결하고 실행 가능하게 작성한다.
                 """;
     }
@@ -128,14 +132,23 @@ public class OpenAiStrategyClient {
                                 property("completed_item_count", integer()),
                                 property("study_streak_days", integer())
                         ))),
+                        property("exam_badges", array(string())),
+                        property("summary_metrics", array(object(requiredProperties(
+                                property("label", string()),
+                                property("value", string())
+                        )))),
                         property("ai_diagnosis", string()),
                         property("insights", array(string())),
                         property("subject_cards", array(object(requiredProperties(
+                                property("rank", integer()),
                                 property("subject_tutor_id", integer()),
                                 property("subject_name", string()),
+                                property("urgency_level", string()),
+                                property("status_color", string()),
                                 property("estimated_study_minutes", integer()),
                                 property("progress_percent", integer()),
                                 property("progress_badge_text", string()),
+                                property("description", string()),
                                 property("shortage_level", string()),
                                 property("shortage_title", string()),
                                 property("shortage_detail", string()),
@@ -146,16 +159,32 @@ public class OpenAiStrategyClient {
                         property("strategy_directions", array(string())),
                         property("weekly_plans", array(object(requiredProperties(
                                 property("week_number", integer()),
+                                property("week_title", string()),
+                                property("period_text", string()),
+                                property("duration_days", integer()),
+                                property("status_badge_text", string()),
                                 property("streak_banner_text", string()),
+                                property("weekly_goal", string()),
                                 property("total_progress_percent", integer()),
+                                property("exam_ddays", array(object(requiredProperties(
+                                        property("d_day", string()),
+                                        property("exam_date", string()),
+                                        property("date_text", string()),
+                                        property("subject_name", string())
+                                )))),
                                 property("subject_plans", array(object(requiredProperties(
                                         property("subject_tutor_id", integer()),
                                         property("subject_name", string()),
                                         property("urgency_level", string()),
+                                        property("status_color", string()),
                                         property("first_cycle_goal", string()),
                                         property("summary_method", string()),
                                         property("more_description", string()),
-                                        property("start_action_text", string())
+                                        property("start_action_text", string()),
+                                        property("tasks", array(object(requiredProperties(
+                                                property("label", string()),
+                                                property("content", string())
+                                        ))))
                                 ))))
                         ))))
                 )

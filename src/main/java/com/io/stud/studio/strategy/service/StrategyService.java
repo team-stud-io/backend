@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.io.stud.studio.common.exception.CustomException;
 import com.io.stud.studio.strategy.dto.DDayPlanResponse;
+import com.io.stud.studio.strategy.dto.ExamDdayResponse;
 import com.io.stud.studio.strategy.dto.FaqResponse;
 import com.io.stud.studio.strategy.dto.LearningStrategyResponse;
 import com.io.stud.studio.strategy.dto.PlannerApplyRequest;
@@ -11,10 +12,12 @@ import com.io.stud.studio.strategy.dto.PlannerApplyResponse;
 import com.io.stud.studio.strategy.dto.ShortageAnalysisResponse;
 import com.io.stud.studio.strategy.dto.StrategyGenerationJobResponse;
 import com.io.stud.studio.strategy.dto.StrategyGenerationStartResponse;
+import com.io.stud.studio.strategy.dto.StrategySummaryMetricResponse;
 import com.io.stud.studio.strategy.dto.StrategyStatsResponse;
 import com.io.stud.studio.strategy.dto.SubjectStrategyCardResponse;
 import com.io.stud.studio.strategy.dto.SubjectStrategyDetailResponse;
 import com.io.stud.studio.strategy.dto.WeeklySubjectPlanResponse;
+import com.io.stud.studio.strategy.dto.WeeklySubjectTaskResponse;
 import com.io.stud.studio.strategy.entity.AiLearningStrategy;
 import com.io.stud.studio.strategy.entity.AiStrategyGenerationJob;
 import com.io.stud.studio.strategy.entity.AiStrategyGenerationStatus;
@@ -128,11 +131,19 @@ public class StrategyService {
         List<WeeklySubjectPlanResponse> subjectPlans = weeklyPlan.getSubjectPlans().stream()
                 .sorted(Comparator.comparing(AiWeeklySubjectPlan::getId))
                 .map(plan -> new WeeklySubjectPlanResponse(plan.getSubjectTutor().getId(), plan.getSubjectName(),
-                        plan.getUrgencyLevel(), plan.getFirstCycleGoal(), plan.getSummaryMethod(),
-                        plan.getMoreDescription(), plan.getStartActionText()))
+                        plan.getUrgencyLevel(), plan.getStatusColor(), plan.getFirstCycleGoal(),
+                        plan.getSummaryMethod(), plan.getMoreDescription(), plan.getStartActionText(),
+                        plan.getTasks().stream()
+                                .map(task -> new WeeklySubjectTaskResponse(task.label(), task.content()))
+                                .toList()))
                 .toList();
-        return new DDayPlanResponse(strategyId, weeklyPlan.getWeekNumber(), weeklyPlan.getStreakBannerText(),
-                weeklyPlan.getTotalProgressPercent(), subjectPlans);
+        List<ExamDdayResponse> examDdays = weeklyPlan.getExamDdays().stream()
+                .map(dday -> new ExamDdayResponse(dday.dDay(), dday.examDate(), dday.dateText(), dday.subjectName()))
+                .toList();
+        return new DDayPlanResponse(strategyId, weeklyPlan.getWeekNumber(), weeklyPlan.getWeekTitle(),
+                weeklyPlan.getPeriodText(), weeklyPlan.getDurationDays(), weeklyPlan.getStatusBadgeText(),
+                weeklyPlan.getStreakBannerText(), weeklyPlan.getWeeklyGoal(),
+                weeklyPlan.getTotalProgressPercent(), examDdays, subjectPlans);
     }
 
     public SubjectStrategyDetailResponse getSubjectStrategy(Long strategyId, Long subjectTutorId) {
@@ -273,12 +284,16 @@ public class StrategyService {
     private LearningStrategyResponse toLearningStrategyResponse(AiLearningStrategy strategy) {
         List<SubjectStrategyCardResponse> cards = subjectStrategyRepository.findByStrategyIdOrderByIdAsc(strategy.getId())
                 .stream()
-                .map(subject -> new SubjectStrategyCardResponse(subject.getSubjectTutor().getId(),
-                        subject.getSubjectName(), subject.getEstimatedStudyMinutes(), subject.getProgressPercent(),
-                        subject.getProgressBadgeText()))
+                .map(subject -> new SubjectStrategyCardResponse(subject.getDisplayRank(), subject.getSubjectTutor().getId(),
+                        subject.getSubjectName(), subject.getUrgencyLevel(), subject.getStatusColor(),
+                        subject.getEstimatedStudyMinutes(), subject.getProgressPercent(),
+                        subject.getProgressBadgeText(), subject.getCardDescription()))
+                .toList();
+        List<StrategySummaryMetricResponse> summaryMetrics = strategy.getSummaryMetrics().stream()
+                .map(metric -> new StrategySummaryMetricResponse(metric.label(), metric.value()))
                 .toList();
         return new LearningStrategyResponse(strategy.getId(), strategy.getSession().getId(), strategy.getTitle(),
-                strategy.isSaved(),
+                strategy.isSaved(), strategy.getExamBadges(), summaryMetrics,
                 new StrategyStatsResponse(strategy.getTotalStudyMinutes(), strategy.getCompletedItemCount(),
                         strategy.getStudyStreakDays()),
                 strategy.getAiDiagnosis(), strategy.getInsights(), cards, strategy.getStrategyDirections());

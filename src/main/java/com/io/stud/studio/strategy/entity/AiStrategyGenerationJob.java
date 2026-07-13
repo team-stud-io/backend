@@ -47,11 +47,11 @@ public class AiStrategyGenerationJob extends BaseTimeEntity {
     private String openAiResponseId;
 
     @Lob
-    @Column(name = "input_snapshot")
+    @Column(name = "input_snapshot", columnDefinition = "LONGTEXT")
     private String inputSnapshot;
 
     @Lob
-    @Column(name = "error_message")
+    @Column(name = "error_message", columnDefinition = "LONGTEXT")
     private String errorMessage;
 
     @Column(name = "completed_at")
