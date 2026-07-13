@@ -110,8 +110,8 @@ erDiagram
         varchar status "대기 | 분석중 | 완료 | 실패"
         int progress_percent
         varchar openai_response_id
-        text input_snapshot
-        text error_message
+        longtext input_snapshot
+        longtext error_message
         datetime completed_at
         datetime created_at
         datetime updated_at
@@ -126,10 +126,12 @@ erDiagram
         int total_study_minutes
         int completed_item_count
         int study_streak_days
+        json exam_badges
+        json summary_metrics
         varchar ai_diagnosis
         json insights
         json strategy_directions
-        text raw_response_json
+        longtext raw_response_json
         datetime created_at
         datetime updated_at
     }
@@ -139,9 +141,13 @@ erDiagram
         bigint strategy_id FK
         bigint subject_tutor_id FK
         varchar subject_name
+        int display_rank
         int estimated_study_minutes
         int progress_percent
         varchar progress_badge_text
+        varchar urgency_level
+        varchar status_color
+        text card_description
         varchar shortage_level
         varchar shortage_title
         text shortage_detail
@@ -154,8 +160,14 @@ erDiagram
         bigint id PK
         bigint strategy_id FK
         int week_number
+        varchar week_title
+        varchar period_text
+        int duration_days
+        varchar status_badge_text
         varchar streak_banner_text
+        varchar weekly_goal
         int total_progress_percent
+        json exam_ddays
     }
 
     AI_WEEKLY_SUBJECT_PLANS {
@@ -164,10 +176,12 @@ erDiagram
         bigint subject_tutor_id FK
         varchar subject_name
         varchar urgency_level
+        varchar status_color
         varchar first_cycle_goal
         varchar summary_method
         text more_description
         varchar start_action_text
+        json tasks
     }
 
     PLANNER_APPLIED_STRATEGIES {

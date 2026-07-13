@@ -918,16 +918,36 @@ components:
     SubjectStrategyCard:
       type: object
       properties:
+        rank:
+          type: integer
         subject_tutor_id:
           type: integer
         subject_name:
           type: string
+        urgency_level:
+          type: string
+          enum: [긴급, 주의, 여유, 양호]
+        status_color:
+          type: string
+          enum: [red, orange, green]
         estimated_study_minutes:
           type: integer
         progress_percent:
           type: integer
         progress_badge_text:
           type: string
+        description:
+          type: string
+
+    StrategySummaryMetric:
+      type: object
+      properties:
+        label:
+          type: string
+          example: 1순위 과목
+        value:
+          type: string
+          example: 사회·문화
 
     LearningStrategy:
       type: object
@@ -941,6 +961,15 @@ components:
           example: 이번 시험까지 3주 맞춤 전략이에요
         saved:
           type: boolean
+        exam_badges:
+          type: array
+          example: [1학기 기말고사, D-17, 5과목]
+          items:
+            type: string
+        summary_metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/StrategySummaryMetric'
         stats:
           $ref: '#/components/schemas/StrategyStats'
         ai_diagnosis:
@@ -967,7 +996,10 @@ components:
           type: string
         urgency_level:
           type: string
-          enum: [긴급, 주의, 여유]
+          enum: [긴급, 주의, 여유, 양호]
+        status_color:
+          type: string
+          enum: [red, orange, green]
         first_cycle_goal:
           type: string
         summary_method:
@@ -975,6 +1007,36 @@ components:
         more_description:
           type: string
         start_action_text:
+          type: string
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklySubjectTask'
+
+    WeeklySubjectTask:
+      type: object
+      properties:
+        label:
+          type: string
+          example: 1회독
+        content:
+          type: string
+          example: 1등급 만들기 해당 범위 1회독
+
+    ExamDday:
+      type: object
+      properties:
+        d_day:
+          type: string
+          example: D-17
+        exam_date:
+          type: string
+          format: date
+          nullable: true
+        date_text:
+          type: string
+          example: 6/25(목)
+        subject_name:
           type: string
 
     DDayPlan:
@@ -984,10 +1046,28 @@ components:
           type: integer
         week_number:
           type: integer
+        week_title:
+          type: string
+          example: 개념 정복 주간
+        period_text:
+          type: string
+          example: 6/8 - 6/15
+        duration_days:
+          type: integer
+          example: 8
+        status_badge_text:
+          type: string
+          example: 개념 완성
         streak_banner_text:
+          type: string
+        weekly_goal:
           type: string
         total_progress_percent:
           type: integer
+        exam_ddays:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamDday'
         subject_plans:
           type: array
           items:
