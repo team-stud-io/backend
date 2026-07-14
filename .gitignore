@@ -37,6 +37,7 @@ out/
 .vscode/
 
 application.yml
+!src/test/resources/application.yml
 .DS_Store
 
 /uploads/

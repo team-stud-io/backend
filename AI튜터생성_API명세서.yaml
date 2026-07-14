@@ -14,6 +14,8 @@ tags:
     description: 기본정보 입력(시험정보) 및 세션 단위 자원
   - name: subjects
     description: 과목 단위 자원 (범위/출제스타일/보유자료/스케줄/완료)
+  - name: strategies
+    description: AI 학습 전략 생성 결과, D-day 플랜, 과목별 전략, 플래너 반영
 
 paths:
   /ai-tutor-sessions:
@@ -383,6 +385,189 @@ paths:
               schema:
                 $ref: '#/components/schemas/GenerationStatus'
 
+  /ai-tutor-sessions/{sessionId}/strategies/generate:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    post:
+      tags: [strategies]
+      summary: AI 학습 전략 생성 요청
+      description: >
+        세션에 등록된 과목 입력값을 기반으로 GPT API에 전략 생성을 요청한다.
+        프론트는 응답 수신 후 로딩 화면을 표시하고 job_id로 상태를 폴링한다.
+        이미 대기/분석중 작업이 있으면 새 작업을 만들지 않고 기존 job을 반환한다.
+      responses:
+        '202':
+          description: 전략 분석 작업 접수
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/StrategyGenerationStart'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+
+  /strategy-generation-jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [strategies]
+      summary: AI 학습 전략 생성 상태 조회
+      description: status가 완료이면 strategy_id를 이용해 결과 화면으로 이동한다.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/StrategyGenerationJob'
+
+  /ai-tutor-sessions/{sessionId}/strategies/latest:
+    parameters:
+      - $ref: '#/components/parameters/sessionId'
+    get:
+      tags: [strategies]
+      summary: 최신 AI 학습 전략 화면 조회
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/LearningStrategy'
+
+  /strategies/{strategyId}/d-day-plan:
+    parameters:
+      - name: strategyId
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: week
+        in: query
+        required: false
+        schema:
+          type: integer
+          enum: [1, 2, 3]
+          default: 1
+    get:
+      tags: [strategies]
+      summary: D-day 주차별 플랜 조회
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/DDayPlan'
+
+  /strategies/{strategyId}/subject-strategy:
+    parameters:
+      - name: strategyId
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: subject_tutor_id
+        in: query
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [strategies]
+      summary: 과목별 전략 화면 조회
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/SubjectStrategyDetail'
+
+  /strategies/{strategyId}/save:
+    parameters:
+      - name: strategyId
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [strategies]
+      summary: 전략 저장
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/LearningStrategy'
+
+  /strategies/{strategyId}/planner-apply:
+    parameters:
+      - name: strategyId
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [strategies]
+      summary: 전략 플래너 반영
+      description: >
+        target_type + week_number + subject_tutor_id 조합으로 중복 반영을 방지한다.
+        실제 플래너 일정 도메인 연결 전까지 반영 이력을 저장한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlannerApplyRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/PlannerApply'
+        '409':
+          description: 이미 플래너에 반영된 전략
+
 components:
   parameters:
     sessionId:
@@ -676,3 +861,303 @@ components:
           type: string
           format: date-time
           nullable: true
+
+    StrategyGenerationStart:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        session_id:
+          type: integer
+        status:
+          type: string
+          enum: [대기, 분석중]
+        polling_interval_ms:
+          type: integer
+          example: 2000
+        loading_title:
+          type: string
+          example: 전략 분석 중이에요
+        loading_message:
+          type: string
+          example: 입력한 정보와 합격 선배 데이터를 함께 분석해서 전략을 짜고 있어요
+
+    StrategyGenerationJob:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        session_id:
+          type: integer
+        status:
+          type: string
+          enum: [대기, 분석중, 완료, 실패]
+        progress_percent:
+          type: integer
+        strategy_id:
+          type: integer
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        error_message:
+          type: string
+          nullable: true
+
+    StrategyStats:
+      type: object
+      properties:
+        total_study_minutes:
+          type: integer
+        completed_item_count:
+          type: integer
+        study_streak_days:
+          type: integer
+
+    SubjectStrategyCard:
+      type: object
+      properties:
+        rank:
+          type: integer
+        subject_tutor_id:
+          type: integer
+        subject_name:
+          type: string
+        urgency_level:
+          type: string
+          enum: [긴급, 주의, 여유, 양호]
+        status_color:
+          type: string
+          enum: [red, orange, green]
+        estimated_study_minutes:
+          type: integer
+        progress_percent:
+          type: integer
+        progress_badge_text:
+          type: string
+        description:
+          type: string
+
+    StrategySummaryMetric:
+      type: object
+      properties:
+        label:
+          type: string
+          example: 1순위 과목
+        value:
+          type: string
+          example: 사회·문화
+
+    LearningStrategy:
+      type: object
+      properties:
+        strategy_id:
+          type: integer
+        session_id:
+          type: integer
+        title:
+          type: string
+          example: 이번 시험까지 3주 맞춤 전략이에요
+        saved:
+          type: boolean
+        exam_badges:
+          type: array
+          example: [1학기 기말고사, D-17, 5과목]
+          items:
+            type: string
+        summary_metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/StrategySummaryMetric'
+        stats:
+          $ref: '#/components/schemas/StrategyStats'
+        ai_diagnosis:
+          type: string
+        insights:
+          type: array
+          items:
+            type: string
+        subject_cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubjectStrategyCard'
+        strategy_directions:
+          type: array
+          items:
+            type: string
+
+    WeeklySubjectPlan:
+      type: object
+      properties:
+        subject_tutor_id:
+          type: integer
+        subject_name:
+          type: string
+        urgency_level:
+          type: string
+          enum: [긴급, 주의, 여유, 양호]
+        status_color:
+          type: string
+          enum: [red, orange, green]
+        first_cycle_goal:
+          type: string
+        summary_method:
+          type: string
+        more_description:
+          type: string
+        start_action_text:
+          type: string
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklySubjectTask'
+
+    WeeklySubjectTask:
+      type: object
+      properties:
+        label:
+          type: string
+          example: 1회독
+        content:
+          type: string
+          example: 1등급 만들기 해당 범위 1회독
+
+    ExamDday:
+      type: object
+      properties:
+        d_day:
+          type: string
+          example: D-17
+        exam_date:
+          type: string
+          format: date
+          nullable: true
+        date_text:
+          type: string
+          example: 6/25(목)
+        subject_name:
+          type: string
+
+    DDayPlan:
+      type: object
+      properties:
+        strategy_id:
+          type: integer
+        week_number:
+          type: integer
+        week_title:
+          type: string
+          example: 개념 정복 주간
+        period_text:
+          type: string
+          example: 6/8 - 6/15
+        duration_days:
+          type: integer
+          example: 8
+        status_badge_text:
+          type: string
+          example: 개념 완성
+        streak_banner_text:
+          type: string
+        weekly_goal:
+          type: string
+        total_progress_percent:
+          type: integer
+        exam_ddays:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamDday'
+        subject_plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklySubjectPlan'
+
+    Faq:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+
+    ShortageAnalysis:
+      type: object
+      properties:
+        level:
+          type: string
+          enum: [긴급 보완 요, 보완 권장, 꾸준한 보완 중]
+        title:
+          type: string
+        detail:
+          type: string
+        improvement_direction:
+          type: string
+
+    SubjectStrategyDetail:
+      type: object
+      properties:
+        strategy_id:
+          type: integer
+        subject_tutor_id:
+          type: integer
+        subject_name:
+          type: string
+        faqs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Faq'
+        review_start_date:
+          type: string
+          format: date
+        review_end_date:
+          type: string
+          format: date
+        weekly_review_stats:
+          $ref: '#/components/schemas/StrategyStats'
+        weekly_review_insights:
+          type: array
+          items:
+            type: string
+        next_week_actions:
+          type: array
+          items:
+            type: string
+        shortage_analysis:
+          $ref: '#/components/schemas/ShortageAnalysis'
+
+    PlannerApplyRequest:
+      type: object
+      required: [target_type]
+      properties:
+        target_type:
+          type: string
+          enum: [전체, 주차, 과목]
+        week_number:
+          type: integer
+          nullable: true
+          description: target_type이 주차일 때 1~3
+        subject_tutor_id:
+          type: integer
+          nullable: true
+          description: target_type이 과목일 때 필수
+
+    PlannerApply:
+      type: object
+      properties:
+        applied_id:
+          type: integer
+        strategy_id:
+          type: integer
+        target_type:
+          type: string
+          enum: [전체, 주차, 과목]
+        week_number:
+          type: integer
+          nullable: true
+        subject_tutor_id:
+          type: integer
+          nullable: true
+        applied_at:
+          type: string
+          format: date-time
