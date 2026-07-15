@@ -13,9 +13,4 @@ public interface SubjectTutorRepository extends JpaRepository<SubjectTutor, Long
     Optional<SubjectTutor> findByIdAndSessionId(Long id, Long sessionId);
 
     long countBySessionId(Long sessionId);
-
-    boolean existsBySessionIdAndSubjectCategory(Long sessionId, String subjectCategory);
-
-    boolean existsBySessionIdAndSubjectCategoryAndCustomSubjectName(
-            Long sessionId, String subjectCategory, String customSubjectName);
 }

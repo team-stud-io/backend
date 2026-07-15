@@ -98,15 +98,17 @@ public class AiTutorSessionService {
 
     private SubjectTutor assignExamDate(AiTutorSession session, ExamDateAssignmentRequest assignment) {
         validateSubjectCategory(assignment.subjectCategory());
+        String customSubjectName = normalizeSubjectName(assignment.customSubjectName());
 
         SubjectTutor subjectTutor = findMatchingSubjectTutor(
-                session.getId(), assignment.subjectCategory(), assignment.customSubjectName())
+                session.getId(), assignment.subjectCategory(), customSubjectName)
                 .orElseGet(() -> {
                     int nextOrder = (int) subjectTutorRepository.countBySessionId(session.getId());
                     return subjectTutorRepository.save(SubjectTutor.builder()
                             .session(session)
                             .subjectCategory(assignment.subjectCategory())
-                            .customSubjectName(assignment.customSubjectName())
+                            .customSubjectName(customSubjectName)
+                            .detailSubject(customSubjectName)
                             .displayOrder(nextOrder)
                             .status(SubjectTutorStatus.INPUT_IN_PROGRESS)
                             .build());
@@ -118,10 +120,11 @@ public class AiTutorSessionService {
 
     private Optional<SubjectTutor> findMatchingSubjectTutor(
             Long sessionId, String subjectCategory, String customSubjectName) {
+        String normalizedCustomSubjectName = normalizeSubjectName(customSubjectName);
         return subjectTutorRepository.findBySessionIdOrderByDisplayOrderAsc(sessionId).stream()
                 .filter(tutor -> tutor.getSubjectCategory().equals(subjectCategory))
-                .filter(tutor -> !"직접입력".equals(subjectCategory)
-                        || Objects.equals(tutor.getCustomSubjectName(), customSubjectName))
+                .filter(tutor -> Objects.equals(
+                        normalizeSubjectName(tutor.getCustomSubjectName()), normalizedCustomSubjectName))
                 .findFirst();
     }
 
@@ -135,6 +138,13 @@ public class AiTutorSessionService {
         if (!SubjectCategory.isValid(subjectCategory)) {
             throw CustomException.invalidRequest("잘못된 과목 분류입니다.", "subject_category");
         }
+    }
+
+    private String normalizeSubjectName(String subjectName) {
+        if (subjectName == null || subjectName.isBlank()) {
+            return null;
+        }
+        return subjectName.trim();
     }
 
     private SessionResponse toSessionResponse(AiTutorSession session) {
