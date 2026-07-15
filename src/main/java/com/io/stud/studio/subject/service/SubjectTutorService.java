@@ -42,6 +42,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -70,10 +71,11 @@ public class SubjectTutorService {
         if (!SubjectCategory.isValid(request.subjectCategory())) {
             throw CustomException.invalidRequest("잘못된 과목 분류입니다.", "subject_category");
         }
+        String customSubjectName = normalizeSubjectName(request.customSubjectName());
         if (subjectTutorRepository.countBySessionId(sessionId) >= MAX_SUBJECTS_PER_SESSION) {
             throw CustomException.conflict("과목은 세션당 최대 10개까지 추가할 수 있습니다.");
         }
-        if (isDuplicateSubject(sessionId, request.subjectCategory(), request.customSubjectName())) {
+        if (isDuplicateSubject(sessionId, request.subjectCategory(), customSubjectName, null)) {
             throw CustomException.conflict("이미 추가된 과목입니다.", "subject_category");
         }
 
@@ -81,7 +83,8 @@ public class SubjectTutorService {
         SubjectTutor subjectTutor = subjectTutorRepository.save(SubjectTutor.builder()
                 .session(session)
                 .subjectCategory(request.subjectCategory())
-                .customSubjectName(request.customSubjectName())
+                .customSubjectName(customSubjectName)
+                .detailSubject(customSubjectName)
                 .displayOrder(nextOrder)
                 .status(SubjectTutorStatus.INPUT_IN_PROGRESS)
                 .build());
@@ -102,7 +105,11 @@ public class SubjectTutorService {
     public SubjectTutorResponse updateSubjectName(Long sessionId, Long subjectId, UpdateSubjectRequest request) {
         SubjectTutor subjectTutor = subjectTutorRepository.findByIdAndSessionId(subjectId, sessionId)
                 .orElseThrow(() -> CustomException.notFound("과목을 찾을 수 없습니다."));
-        subjectTutor.updateName(request.customSubjectName(), request.detailSubject());
+        String customSubjectName = normalizeSubjectName(request.customSubjectName());
+        if (isDuplicateSubject(sessionId, subjectTutor.getSubjectCategory(), customSubjectName, subjectId)) {
+            throw CustomException.conflict("이미 추가된 과목입니다.", "subject_category");
+        }
+        subjectTutor.updateName(customSubjectName, normalizeSubjectName(request.detailSubject()));
         return toSubjectTutorResponse(subjectTutor);
     }
 
@@ -278,12 +285,21 @@ public class SubjectTutorService {
                 .orElseThrow(() -> CustomException.notFound("과목을 찾을 수 없습니다."));
     }
 
-    private boolean isDuplicateSubject(Long sessionId, String subjectCategory, String customSubjectName) {
-        if ("직접입력".equals(subjectCategory)) {
-            return subjectTutorRepository.existsBySessionIdAndSubjectCategoryAndCustomSubjectName(
-                    sessionId, subjectCategory, customSubjectName);
+    private boolean isDuplicateSubject(
+            Long sessionId, String subjectCategory, String customSubjectName, Long excludedSubjectId) {
+        String normalizedCustomSubjectName = normalizeSubjectName(customSubjectName);
+        return subjectTutorRepository.findBySessionIdOrderByDisplayOrderAsc(sessionId).stream()
+                .filter(subject -> excludedSubjectId == null || !subject.getId().equals(excludedSubjectId))
+                .filter(subject -> subject.getSubjectCategory().equals(subjectCategory))
+                .anyMatch(subject -> Objects.equals(
+                        normalizeSubjectName(subject.getCustomSubjectName()), normalizedCustomSubjectName));
+    }
+
+    private String normalizeSubjectName(String subjectName) {
+        if (subjectName == null || subjectName.isBlank()) {
+            return null;
         }
-        return subjectTutorRepository.existsBySessionIdAndSubjectCategory(sessionId, subjectCategory);
+        return subjectName.trim();
     }
 
     private SubjectTutorResponse toSubjectTutorResponse(SubjectTutor subjectTutor) {

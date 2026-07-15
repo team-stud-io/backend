@@ -332,12 +332,13 @@ public class StrategyService {
     }
 
     private String subjectName(SubjectTutor subject) {
-        if ("직접입력".equals(subject.getSubjectCategory()) && subject.getCustomSubjectName() != null) {
+        if (subject.getDetailSubject() != null && !subject.getDetailSubject().isBlank()) {
+            return subject.getDetailSubject();
+        }
+        if (subject.getCustomSubjectName() != null && !subject.getCustomSubjectName().isBlank()) {
             return subject.getCustomSubjectName();
         }
-        return subject.getDetailSubject() == null || subject.getDetailSubject().isBlank()
-                ? subject.getSubjectCategory()
-                : subject.getDetailSubject();
+        return subject.getSubjectCategory();
     }
 
     private String value(String value) {
