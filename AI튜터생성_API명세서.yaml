@@ -5,7 +5,7 @@ info:
   description: >
     스터디오 'AI 튜터 생성' 기능 API 명세서 (v3).
     기능명세서 v1.1 + 디자인 27장 + 기획/디자인 팀 확인 사항 반영.
-    결과 화면(전략) 도메인은 별도 스펙이며, 본 스펙은 /subjects/{subjectId}/generation-status 까지 포함.
+    AI 튜터 생성 입력부터 전략 결과 화면, D-day 플랜, 과목별 전략까지 포함.
 servers:
   - url: /api/v1
 
@@ -77,7 +77,9 @@ paths:
       summary: 시험 날짜 설정 (내신 전용, 모의고사/수능은 이 화면 건너뜀)
       description: >
         과목이 아직 없으면 내부적으로 과목을 생성하고 exam_date를 매핑.
-        이미 있으면 exam_date만 업데이트.
+        이미 같은 subject_category + custom_subject_name 조합의 과목이 있으면 exam_date만 업데이트.
+        프론트는 시험일 선택 화면에서 이 API만 호출하고 응답의 subject_tutor_id를 다음 과목별 입력 API에 사용한다.
+        시험일 없이 과목만 먼저 추가해야 하는 경우에만 별도 과목 생성 API를 사용한다.
       requestBody:
         required: true
         content:
@@ -99,16 +101,21 @@ paths:
                       custom_subject_name:
                         type: string
                         nullable: true
-                        description: subject_category가 직접입력일 때만 사용
+                        description: 세부 과목명 또는 직접입력 과목명. 같은 카테고리 안에서는 이 값으로 과목을 구분
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SubjectTutorSummary'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SubjectTutorSummary'
 
   /ai-tutor-sessions/{sessionId}/subjects:
     parameters:
@@ -116,6 +123,9 @@ paths:
     post:
       tags: [subjects]
       summary: 과목 추가 (세션당 최대 10개)
+      description: >
+        시험일 선택 없이 과목만 먼저 추가할 때 사용하는 보조 API.
+        내신 시험일 입력 플로우에서는 /ai-tutor-sessions/{sessionId}/exam-dates 호출만으로 과목 생성과 시험일 저장을 함께 처리한다.
       requestBody:
         required: true
         content:
@@ -129,17 +139,22 @@ paths:
                 custom_subject_name:
                   type: string
                   nullable: true
-                  description: subject_category가 직접입력일 때만 사용
+                  description: 세부 과목명 또는 직접입력 과목명. 같은 카테고리 안에서는 이 값으로 과목을 구분
       responses:
         '201':
           description: 생성됨
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SubjectTutor'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/SubjectTutor'
         '409':
           description: >
-            동일 카테고리 중복 추가 (직접입력은 custom_subject_name이 다르면 허용),
+            동일 subject_category + custom_subject_name 조합 중복 추가,
             또는 과목 수 10개 초과
           content:
             application/json:
@@ -156,7 +171,9 @@ paths:
               schema:
                 type: object
                 properties:
-                  subjects:
+                  success:
+                    type: boolean
+                  data:
                     type: array
                     items:
                       $ref: '#/components/schemas/SubjectTutorSummary'
@@ -393,6 +410,7 @@ paths:
       summary: AI 학습 전략 생성 요청
       description: >
         세션에 등록된 과목 입력값을 기반으로 GPT API에 전략 생성을 요청한다.
+        요청 본문은 없다.
         프론트는 응답 수신 후 로딩 화면을 표시하고 job_id로 상태를 폴링한다.
         이미 대기/분석중 작업이 있으면 새 작업을 만들지 않고 기존 job을 반환한다.
       responses:
@@ -617,6 +635,8 @@ components:
     SubjectCategory:
       type: string
       enum: [국어, 수학, 영어, 사회탐구, 과학탐구, 한국사, 직접입력]
+      description: >
+        과목 대분류. 같은 대분류 안의 세부 과목은 custom_subject_name으로 구분한다.
 
     CreateSessionRequest:
       type: object
@@ -673,10 +693,11 @@ components:
         custom_subject_name:
           type: string
           nullable: true
+          description: 세부 과목명 또는 직접입력 과목명. 같은 subject_category 안의 과목 식별에 사용
         detail_subject:
           type: string
           nullable: true
-          description: 사탐/과탐 세부과목
+          description: 과목별 범위 입력에서 저장하는 세부 과목 표시명
         exam_date:
           type: string
           format: date
@@ -684,6 +705,7 @@ components:
         status:
           type: string
           enum: [입력중, 생성중, 완료, 실패]
+          description: 실제 API 응답은 영문 enum명이 아니라 한글 표시값으로 내려감
         display_order:
           type: integer
 
@@ -857,6 +879,7 @@ components:
         status:
           type: string
           enum: [입력중, 생성중, 완료, 실패]
+          description: 실제 API 응답은 영문 enum명이 아니라 한글 표시값으로 내려감
         completed_at:
           type: string
           format: date-time
@@ -872,6 +895,7 @@ components:
         status:
           type: string
           enum: [대기, 분석중]
+          description: 실제 API 응답은 WAITING/ANALYZING이 아니라 한글 표시값으로 내려감
         polling_interval_ms:
           type: integer
           example: 2000
@@ -892,6 +916,7 @@ components:
         status:
           type: string
           enum: [대기, 분석중, 완료, 실패]
+          description: 실제 API 응답은 WAITING/ANALYZING/COMPLETED/FAILED가 아니라 한글 표시값으로 내려감
         progress_percent:
           type: integer
         strategy_id:
