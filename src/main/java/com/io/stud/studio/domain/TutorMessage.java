@@ -58,4 +58,10 @@ public class TutorMessage extends BaseTimeEntity {
         this.content = content;
         this.sourceReflection = sourceReflection;
     }
+
+    public void updateContent(String tutorName, String content, DailyReflection sourceReflection) {
+        this.tutorName = tutorName;
+        this.content = content;
+        this.sourceReflection = sourceReflection;
+    }
 }

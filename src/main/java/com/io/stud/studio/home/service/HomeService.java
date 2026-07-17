@@ -53,20 +53,23 @@ public class HomeService {
     private final DailyReflectionRepository dailyReflectionRepository;
     private final TutorMessageRepository tutorMessageRepository;
     private final NotificationRepository notificationRepository;
+    private final TutorMessageGenerationService tutorMessageGenerationService;
 
     public HomeResponse getHome(Long userId) {
-        LocalDate today = LocalDate.now();
-        HomeResponse.Today todayInfo = new HomeResponse.Today(today, dayOfWeekKorean(today.getDayOfWeek()));
         boolean hasUnreadNotification = notificationRepository.existsByUserIdAndReadFalse(userId);
 
         Optional<AiTutorSession> sessionOpt = sessionRepository.findTopByUserIdOrderByCreatedAtDesc(userId);
         if (sessionOpt.isEmpty()) {
+            LocalDate today = LocalDate.now();
+            HomeResponse.Today todayInfo = new HomeResponse.Today(today, dayOfWeekKorean(today.getDayOfWeek()));
             return new HomeResponse(HomeState.EMPTY, todayInfo, hasUnreadNotification, null, null, null,
                     null, List.of(), null, List.of(), false);
         }
 
         AiTutorSession session = sessionOpt.get();
         Long sessionId = session.getId();
+        LocalDate today = session.resolveToday();
+        HomeResponse.Today todayInfo = new HomeResponse.Today(today, dayOfWeekKorean(today.getDayOfWeek()));
 
         List<SubjectTutor> subjects = subjectTutorRepository.findBySessionIdOrderByDisplayOrderAsc(sessionId);
         HomeResponse.Dday dday = buildDday(session, subjects, today);
@@ -128,8 +131,8 @@ public class HomeService {
     }
 
     public DailyReflectionResponse getTodayReflection(Long sessionId) {
-        requireSession(sessionId);
-        LocalDate today = LocalDate.now();
+        AiTutorSession session = requireSession(sessionId);
+        LocalDate today = session.resolveToday();
         return dailyReflectionRepository.findBySessionIdAndReflectionDate(sessionId, today)
                 .map(this::toReflectionResponse)
                 .orElse(new DailyReflectionResponse(null, today, null, null));
@@ -138,7 +141,7 @@ public class HomeService {
     @Transactional
     public DailyReflectionResponse createReflection(Long sessionId, CreateReflectionRequest request) {
         AiTutorSession session = requireSession(sessionId);
-        LocalDate today = LocalDate.now();
+        LocalDate today = session.resolveToday();
         if (dailyReflectionRepository.existsBySessionIdAndReflectionDate(sessionId, today)) {
             throw CustomException.conflict("오늘 이미 회고를 등록했습니다.");
         }
@@ -148,6 +151,8 @@ public class HomeService {
                 .reflectionDate(today)
                 .content(request.content())
                 .build());
+
+        tutorMessageGenerationService.generateAndSave(session, reflection);
 
         return toReflectionResponse(reflection);
     }

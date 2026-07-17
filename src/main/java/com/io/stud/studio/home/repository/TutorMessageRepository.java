@@ -9,4 +9,6 @@ import java.util.Optional;
 public interface TutorMessageRepository extends JpaRepository<TutorMessage, Long> {
 
     Optional<TutorMessage> findBySessionIdAndMessageDate(Long sessionId, LocalDate messageDate);
+
+    void deleteBySessionId(Long sessionId);
 }

@@ -95,6 +95,12 @@ public class DailyTodo extends BaseTimeEntity {
         this.carriedOver = true;
     }
 
+    public void carryOverTo(StudyStage newStage, LocalDate newTodoDate) {
+        this.stage = newStage;
+        this.todoDate = newTodoDate;
+        this.carriedOver = true;
+    }
+
     public void addStudyTip(TodoStudyTip studyTip) {
         this.studyTips.add(studyTip);
         studyTip.assignTodo(this);

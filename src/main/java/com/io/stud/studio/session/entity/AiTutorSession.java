@@ -20,6 +20,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,6 +51,11 @@ public class AiTutorSession extends BaseTimeEntity {
     @Column(name = "goal")
     private String goal;
 
+    // 데모/개발용: 실제 자정을 기다리지 않고 "오늘"을 앞당겨 보기 위한 가상 날짜 이동일수.
+    // resolveToday()가 이 값을 참조하는 유일한 지점이며, 홈 화면 관련 로직은 전부 이를 통해 오늘 날짜를 계산해야 한다.
+    @Column(name = "demo_day_offset", nullable = false)
+    private int demoDayOffset;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SubjectTutor> subjectTutors = new ArrayList<>();
 
@@ -72,5 +78,17 @@ public class AiTutorSession extends BaseTimeEntity {
     public void addSubjectTutor(SubjectTutor subjectTutor) {
         this.subjectTutors.add(subjectTutor);
         subjectTutor.assignSession(this);
+    }
+
+    public LocalDate resolveToday() {
+        return LocalDate.now().plusDays(demoDayOffset);
+    }
+
+    public void advanceDay() {
+        this.demoDayOffset++;
+    }
+
+    public void resetDemoDayOffset() {
+        this.demoDayOffset = 0;
     }
 }

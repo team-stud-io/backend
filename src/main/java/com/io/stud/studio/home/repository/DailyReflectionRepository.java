@@ -11,4 +11,6 @@ public interface DailyReflectionRepository extends JpaRepository<DailyReflection
     Optional<DailyReflection> findBySessionIdAndReflectionDate(Long sessionId, LocalDate reflectionDate);
 
     boolean existsBySessionIdAndReflectionDate(Long sessionId, LocalDate reflectionDate);
+
+    void deleteBySessionId(Long sessionId);
 }
