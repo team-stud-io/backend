@@ -10,4 +10,6 @@ public interface AiTutorSessionRepository extends JpaRepository<AiTutorSession, 
 
     @EntityGraph(attributePaths = "subjectTutors")
     Optional<AiTutorSession> findWithSubjectTutorsById(Long id);
+
+    Optional<AiTutorSession> findTopByUserIdOrderByCreatedAtDesc(Long userId);
 }

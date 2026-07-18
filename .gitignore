@@ -39,3 +39,7 @@ out/
 .DS_Store
 
 /uploads/
+
+### API 명세서 / ERD 문서 ###
+*_API명세서.yaml
+*_ERD.mermaid
