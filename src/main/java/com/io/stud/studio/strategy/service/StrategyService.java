@@ -77,6 +77,7 @@ public class StrategyService {
     private final AiWeeklyPlanRepository weeklyPlanRepository;
     private final PlannerAppliedStrategyRepository plannerAppliedStrategyRepository;
     private final StrategyGenerationWorker strategyGenerationWorker;
+    private final StudyPlanMaterializationService studyPlanMaterializationService;
     private final ObjectMapper objectMapper;
 
     @Transactional
@@ -167,6 +168,7 @@ public class StrategyService {
     public LearningStrategyResponse saveStrategy(Long strategyId) {
         AiLearningStrategy strategy = getStrategy(strategyId);
         strategy.saveStrategy();
+        studyPlanMaterializationService.materialize(strategy);
         return toLearningStrategyResponse(strategy);
     }
 
